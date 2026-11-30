@@ -27,6 +27,8 @@ post:
   license_suffix: ""
   copy: Copy
   copied: Copied
+  zoom: Enlarged image
+  close: Close
   scroll_down: Scroll down
   tags: Tags
 archive:

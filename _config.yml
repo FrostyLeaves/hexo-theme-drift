@@ -33,6 +33,7 @@ post:
   toc: true
   toc_max_depth: 3
   show_updated: false
+  lightbox: true            # clicking a figure enlarges it in place as a card instead of opening the file
   reading_speed:
     cjk: 400                # CJK characters per minute
     latin: 200              # words per minute

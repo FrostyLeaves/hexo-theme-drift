@@ -27,6 +27,8 @@ post:
   license_suffix: 许可
   copy: 复制
   copied: 已复制
+  zoom: 放大的图片
+  close: 关闭
   scroll_down: 向下滚动
   tags: 标签
 archive:
