@@ -27,6 +27,7 @@ const backdrop = !theme.background || theme.background.enable !== false;
   <% if (backdrop) { %><%- js('js/background') %><% } %>
   <%- js('js/theme') %>
   <% if (is_post() && theme.post && theme.post.toc && page.toc !== false) { %><%- js('js/reading-progress') %><% } %>
+  <% if ((is_post() || is_page()) && !(theme.post && theme.post.lightbox === false)) { %><%- js('js/lightbox') %><% } %>
   <%- partial('_partial/analytics') %>
 </body>
 </html>

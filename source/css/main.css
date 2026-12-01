@@ -927,6 +927,58 @@ figure.highlight .params, figure.highlight .subst { color: var(--code-fg); }
 .comments .utterances { max-width: none; }
 
 /* ==========================================================================
+   image lightbox (lightbox.js): the figure is dealt out as a playing card. The frame, hard edge,
+   foil and tilt come from .card; only the picture itself is left unstyled so details stay sharp.
+   ========================================================================== */
+.post-content .is-zoomable { cursor: zoom-in; }
+.lightbox {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background-color: transparent; cursor: zoom-out;
+  overscroll-behavior: contain; touch-action: pinch-zoom;
+  /* no blur, the page stays hard-edged underneath */
+  transition: background-color 0.2s ease;
+}
+.lightbox.is-open { background-color: rgba(10, 11, 12, 0.8); }
+.lightbox__stage { position: relative; will-change: transform; }
+.lightbox__card { --lightbox-depth: 10px; margin: 0 0 var(--lightbox-depth); }
+/* the lip under the card is its thickness: a darker cut of the paper instead of a cast shadow */
+.lightbox__card.card .card__inner,
+.lightbox__card.card:hover .card__inner {
+  padding: 0 12px;
+  box-shadow: 0 var(--lightbox-depth) 0 color-mix(in srgb, var(--card-line) 42%, #000000);
+}
+/* a figure is there to be read, so the card leans far less than the list cards and does not lift */
+body.juice-tilt .lightbox__card {
+  transform: perspective(1400px) rotateX(calc(var(--rx) * -2.5deg)) rotateY(calc(var(--ry) * 2.5deg));
+}
+body.juice-tilt .lightbox__card:hover { --lift: 0px; }
+body:not(.juice-tilt) .lightbox__card:hover { transform: none; }
+.lightbox__bar { display: flex; align-items: center; gap: 12px; height: 48px; color: var(--card-ink); }
+.lightbox__caption {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 24px; line-height: 32px;
+  text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px;
+  text-decoration-color: var(--accent);
+}
+/* upside down in the opposite corner: its start is at the right edge, the ellipsis ends up on the left */
+.lightbox__caption--flip { margin-left: auto; transform: rotate(180deg); }
+.lightbox__close {
+  margin-left: auto; min-height: 32px; padding: 0 10px 4px;
+  font-size: 24px; line-height: 28px; box-shadow: 0 3px 0 var(--shadow);
+}
+.lightbox__close:hover { box-shadow: 0 5px 0 var(--shadow); }
+.lightbox__close:active { box-shadow: 0 0 0 var(--shadow); }
+/* the foil sits behind the content (z-index -1 in .card__inner), so it only shows on the frame */
+.lightbox__media {
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  color: var(--ink); background: var(--panel);
+  border-radius: 4px; box-shadow: 0 0 0 2px var(--card-line);
+}
+.lightbox__media--img { background: var(--panel-2); }
+.lightbox__picture { display: block; flex: none; max-width: none; }
+
+/* ==========================================================================
    footer
    ========================================================================== */
 .site-footer {
@@ -1003,7 +1055,7 @@ figure.highlight .params, figure.highlight .subst { color: var(--code-fg); }
 }
 
 @media print {
-  .backdrop, .site-header, .site-footer, .post-aside, .toc-mobile, .reading-mobile, .comments, .code-copy, .hero__scroll, .card__foil { display: none !important; }
+  .backdrop, .site-header, .site-footer, .post-aside, .toc-mobile, .reading-mobile, .comments, .code-copy, .hero__scroll, .card__foil, .lightbox { display: none !important; }
   html, body { background: #fff; color: #000; }
   body { display: block; min-height: 0; }
   .panel, .card__inner { box-shadow: none; border-color: #ccc; }

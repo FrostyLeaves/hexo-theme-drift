@@ -249,41 +249,58 @@
   }
 
   /* ---------------------------------------------------------------- card tilt + foil */
-  function initTilt() {
-    if (!document.body.classList.contains('juice-tilt') && !document.body.classList.contains('juice-foil')) return;
-    if (reduced()) return;
-    if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    var cards = document.querySelectorAll('[data-tilt]');
-    Array.prototype.forEach.call(cards, function (card) {
-      var rect = null;
-      var reset = function () {
-        card.classList.remove('is-tilting');
-        card.style.setProperty('--rx', '0');
-        card.style.setProperty('--ry', '0');
-        rect = null;
-      };
-      card.addEventListener('pointerenter', function () {
-        rect = card.getBoundingClientRect();
-        card.classList.add('is-tilting');
-      });
-      card.addEventListener('pointermove', function (event) {
-        if (!rect) rect = card.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        var x = (event.clientX - rect.left) / rect.width;
-        var y = (event.clientY - rect.top) / rect.height;
-        x = Math.max(0, Math.min(1, x));
-        y = Math.max(0, Math.min(1, y));
-        card.style.setProperty('--rx', ((y - 0.5) * 2).toFixed(3));
-        card.style.setProperty('--ry', ((x - 0.5) * 2).toFixed(3));
-        card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-        card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-        // Pixel glass follows the pointer in whole tiles, keeping the reflections crisp.
-        card.style.setProperty('--px', (Math.round(x * rect.width / 16) * 16) + 'px');
-        card.style.setProperty('--py', (Math.round(y * rect.height / 16) * 16) + 'px');
-      });
-      card.addEventListener('pointerleave', reset);
-      card.addEventListener('pointercancel', reset);
+  function tiltEnabled() {
+    if (!document.body.classList.contains('juice-tilt') && !document.body.classList.contains('juice-foil')) return false;
+    if (reduced()) return false;
+    if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return false;
+    return true;
+  }
+  // rest (ms, optional): lie flat again after the pointer has been still this long.
+  // Returns the reset function, for callers that move or resize the card themselves.
+  function bindTilt(card, rest) {
+    var rect = null;
+    var timer = 0;
+    var reset = function () {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      card.classList.remove('is-tilting');
+      card.style.setProperty('--rx', '0');
+      card.style.setProperty('--ry', '0');
+      rect = null;
+    };
+    card.addEventListener('pointerenter', function () {
+      rect = card.getBoundingClientRect();
+      card.classList.add('is-tilting');
     });
+    card.addEventListener('pointermove', function (event) {
+      if (!rect) rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = (event.clientX - rect.left) / rect.width;
+      var y = (event.clientY - rect.top) / rect.height;
+      x = Math.max(0, Math.min(1, x));
+      y = Math.max(0, Math.min(1, y));
+      card.style.setProperty('--rx', ((y - 0.5) * 2).toFixed(3));
+      card.style.setProperty('--ry', ((x - 0.5) * 2).toFixed(3));
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      // Pixel glass follows the pointer in whole tiles, keeping the reflections crisp.
+      card.style.setProperty('--px', (Math.round(x * rect.width / 16) * 16) + 'px');
+      card.style.setProperty('--py', (Math.round(y * rect.height / 16) * 16) + 'px');
+      if (rest) {
+        card.classList.add('is-tilting');
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(reset, rest);
+      }
+    });
+    card.addEventListener('pointerleave', reset);
+    card.addEventListener('pointercancel', reset);
+    return reset;
+  }
+  function initTilt() {
+    // cards created after boot (the image lightbox) ask for the same tilt through this hook
+    theme.bindTilt = function (card, rest) { return tiltEnabled() ? bindTilt(card, rest) : null; };
+    if (!tiltEnabled()) return;
+    var cards = document.querySelectorAll('[data-tilt]');
+    Array.prototype.forEach.call(cards, function (card) { bindTilt(card); });
   }
 
   /* ---------------------------------------------------------------- code copy */
