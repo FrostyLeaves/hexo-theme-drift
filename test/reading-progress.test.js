@@ -47,3 +47,18 @@ test('long outlines use scrollable rows instead of overlapping or hiding links',
   assert.equal(layout.tops[31], 31 * 40 + 48);
   assert.deepEqual(arrange([], 200, -1), { tops: [], sizes: [], overflow: false, height: 200 });
 });
+test('headings form chapters with numbered children hung below them', () => {
+  const { outline, stems } = require('../source/js/reading-progress');
+  const nodes = outline([2, 3, 3, 2, 4, 3]);
+  assert.deepEqual(nodes.map(node => node.number), ['01', '1.1', '1.2', '02', '2.1', '2.2']);
+  assert.deepEqual(nodes.map(node => node.level), [0, 1, 1, 0, 2, 1]);
+  assert.deepEqual(nodes.map(node => node.parent), [-1, 0, 0, -1, 3, 3]);
+  // The shallowest depth present is the chapter level, and orphans before a chapter draw no connector.
+  assert.deepEqual(outline([4, 3, 4]).map(node => node.number), ['0.1', '01', '1.1']);
+  assert.deepEqual(outline([]), []);
+  const layout = arrange([0, 100, 250, 400], 600, 2, [0, 1, 1, 0]);
+  assert.deepEqual(layout.sizes, [40, 30, 64, 40]);
+  const reach = stems(layout.tops, layout.sizes, outline([2, 3, 3, 2]));
+  assert.deepEqual(reach, [0, 100 - 20 - 6, 150, 0]);
+  assert.deepEqual(stems([0, 40], [30, 40], outline([3, 2])), [0, 0]);
+});

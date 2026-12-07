@@ -21,8 +21,12 @@
   }
 
   // Keep nearby headings readable; long outlines use a scrollable list instead of overlapping.
-  function arrange(positions, height, active) {
-    var sizes = positions.map(function (_, i) { return i === active ? 88 : 40; });
+  // Sub-headings (level > 0) take shorter rows so they read as attached to their chapter.
+  function arrange(positions, height, active, levels) {
+    var sizes = positions.map(function (_, i) {
+      var child = levels && levels[i] > 0;
+      return i === active ? (child ? 64 : 88) : (child ? 30 : 40);
+    });
     var total = sizes.reduce(function (sum, size) { return sum + size; }, 0);
     var tops = [], bottom = 0;
     positions.forEach(function (position, i) {
@@ -37,6 +41,31 @@
       }
     }
     return { tops: tops, sizes: sizes, overflow: total > height, height: Math.max(total, height) };
+  }
+
+  // Tree shape of a flat heading list: the shallowest depth is a chapter (level 0), anything deeper
+  // hangs off the chapter before it. Numbers read "05" for chapters and "5.2" for their children.
+  function outline(depths) {
+    var root = Math.min.apply(null, depths), chapter = 0, child = 0, parent = -1;
+    return depths.map(function (depth, i) {
+      var level = Math.min(depth - root, 2);
+      if (level === 0) {
+        chapter++; child = 0; parent = i;
+        return { level: 0, parent: -1, number: String(chapter).padStart(2, '0') };
+      }
+      child++;
+      return { level: level, parent: parent, number: chapter + '.' + child };
+    });
+  }
+
+  // Length of the connector rising from each sub-heading to the row above it, so the
+  // chapter's trunk stays continuous however far apart the rows are spread.
+  function stems(tops, sizes, nodes) {
+    return nodes.map(function (node, i) {
+      if (node.level === 0 || node.parent < 0) return 0;
+      var reach = (tops[i] + sizes[i] / 2) - (tops[i - 1] + sizes[i - 1] / 2);
+      return Math.max(0, Math.round(reach - (nodes[i - 1].level === 0 ? 6 : 0)));
+    });
   }
 
   function activeHeading(tops, readingLine, complete) {
@@ -59,7 +88,7 @@
     var mobile = document.querySelector('.reading-mobile');
     var counters = document.querySelectorAll('[data-reading-percent]');
     var desktop = window.matchMedia('(min-width: 1120px)');
-    var entries = [], byId = new Map();
+    var entries = [], byId = new Map(), found = [];
     var list = document.createElement('ol');
     list.className = 'reading-rail__list';
 
@@ -68,10 +97,18 @@
       try { id = decodeURIComponent(id); } catch (_) { /* retain malformed IDs literally */ }
       var heading = document.getElementById(id);
       if (!heading || !content.contains(heading) || byId.has(id)) return;
+      byId.set(id, null);
+      found.push({ id: id, heading: heading, link: link });
+    });
+    var nodes = outline(found.map(function (entry) { return Number(entry.heading.tagName.slice(1)); }));
+    var levels = nodes.map(function (node) { return node.level; });
+    found.forEach(function (source, index) {
+      var id = source.id, heading = source.heading, link = source.link, node = nodes[index];
       var title = link.textContent.trim();
       var item = document.createElement('li');
       item.className = 'reading-rail__item';
       item.setAttribute('data-depth', heading.tagName.slice(1));
+      item.setAttribute('data-level', node.level);
       link.className = 'reading-rail__link';
       link.setAttribute('aria-label', title);
       link.setAttribute('title', title);
@@ -79,7 +116,7 @@
       var number = document.createElement('span');
       number.className = 'reading-rail__number';
       number.setAttribute('aria-hidden', 'true');
-      number.textContent = String(entries.length + 1).padStart(2, '0');
+      number.textContent = node.number;
       var label = document.createElement('span');
       label.className = 'reading-rail__label';
       label.setAttribute('aria-hidden', 'true');
@@ -92,7 +129,11 @@
         span.textContent = char === ' ' ? '\u00a0' : char;
         label.appendChild(span);
       });
-      link.append(number, label);
+      // Chapters carry a square marker; sub-headings an elbow joined to the chapter's trunk.
+      var joint = document.createElement('span');
+      joint.className = 'reading-rail__node';
+      joint.setAttribute('aria-hidden', 'true');
+      link.append(number, label, joint);
       item.appendChild(link);
       list.appendChild(item);
       var entry = { id: id, heading: heading, item: item, link: link, links: [link] };
@@ -138,6 +179,8 @@
             else link.removeAttribute('aria-current');
           });
           entry.item.classList.toggle('is-past', i < current);
+          // The chapter containing the active sub-heading stays lit.
+          entry.item.classList.toggle('is-parent', current >= 0 && nodes[current].parent === i);
         });
       }
       var value = Math.round(state.progress * 100);
@@ -158,12 +201,14 @@
         var fraction = state.end > state.start ? clamp((headingTop - headerHeight - 32 - state.start) / (state.end - state.start), 0, 1) : 0;
         return fraction * height;
       });
-      layout = arrange(positions, height, current);
+      layout = arrange(positions, height, current, levels);
+      var reach = stems(layout.tops, layout.sizes, nodes);
       chapters.classList.toggle('is-overflowing', layout.overflow);
       list.style.height = layout.height + 'px';
       entries.forEach(function (entry, i) {
         entry.item.style.transform = 'translateY(' + Math.round(layout.tops[i]) + 'px)';
         entry.item.style.height = layout.sizes[i] + 'px';
+        entry.item.style.setProperty('--rail-stem', reach[i] + 'px');
       });
       if ((changed || geometryChanged) && layout.overflow && current >= 0 && !chapters.contains(document.activeElement)) {
         chapters.scrollTop = Math.max(0, layout.tops[current] - height / 2);
@@ -224,5 +269,5 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
     update();
   }
-  return { measure: measure, arrange: arrange, activeHeading: activeHeading, init: init };
+  return { measure: measure, arrange: arrange, outline: outline, stems: stems, activeHeading: activeHeading, init: init };
 });
